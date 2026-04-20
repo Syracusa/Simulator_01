@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 [DefaultExecutionOrder(-100)]
 public class RollingBallGame : MonoBehaviour
 {
+    [SerializeField] private Rigidbody ballRigidbody;
     [SerializeField] private Vector3 cameraOffset = new(0f, 6f, -8f);
     [SerializeField] private float moveForce = 30f;
     [SerializeField] private float jumpImpulse = 6f;
@@ -12,12 +13,11 @@ public class RollingBallGame : MonoBehaviour
 
     private InputAction moveAction;
     private InputAction jumpAction;
-    private Rigidbody ballRigidbody;
     private Transform ballTransform;
 
     private void Awake()
     {
-        EnsureSceneObjects();
+        ResolveReferences();
         CacheActions();
         SnapCameraToBall();
     }
@@ -94,36 +94,24 @@ public class RollingBallGame : MonoBehaviour
         jumpAction = InputSystem.actions?.FindAction("Jump");
     }
 
-    private void EnsureSceneObjects()
+    private void ResolveReferences()
     {
-        GameObject ground = GameObject.Find("Ground");
-        if (ground == null)
+        if (ballRigidbody == null)
         {
-            ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            ground.name = "Ground";
-            ground.transform.position = new Vector3(0f, -0.5f, 0f);
-            ground.transform.localScale = new Vector3(20f, 1f, 20f);
-            ApplyColor(ground, new Color(0.27f, 0.31f, 0.24f));
+            GameObject ball = GameObject.Find("PlayerBall");
+            if (ball != null)
+            {
+                ballRigidbody = ball.GetComponent<Rigidbody>();
+            }
         }
 
-        GameObject ball = GameObject.Find("PlayerBall");
-        if (ball == null)
+        if (ballRigidbody == null)
         {
-            ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            ball.name = "PlayerBall";
-            ball.transform.position = new Vector3(0f, 1f, 0f);
-            ApplyColor(ball, new Color(0.89f, 0.45f, 0.22f));
-
-            Rigidbody rb = ball.AddComponent<Rigidbody>();
-            rb.mass = 1f;
-            rb.linearDamping = 0.4f;
-            rb.angularDamping = 0.05f;
-            rb.interpolation = RigidbodyInterpolation.Interpolate;
-            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            Debug.LogWarning("RollingBallGame could not find PlayerBall with a Rigidbody in the scene.", this);
+            return;
         }
 
-        ballTransform = ball.transform;
-        ballRigidbody = ball.GetComponent<Rigidbody>();
+        ballTransform = ballRigidbody.transform;
     }
 
     private bool IsGrounded()
@@ -145,32 +133,5 @@ public class RollingBallGame : MonoBehaviour
 
         transform.position = ballTransform.position + cameraOffset;
         transform.LookAt(ballTransform.position + Vector3.up * 0.5f);
-    }
-
-    private static void ApplyColor(GameObject target, Color color)
-    {
-        Renderer renderer = target.GetComponent<Renderer>();
-        if (renderer == null)
-        {
-            return;
-        }
-
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader == null)
-        {
-            shader = Shader.Find("Standard");
-        }
-
-        if (shader == null)
-        {
-            return;
-        }
-
-        Material material = new(shader)
-        {
-            color = color
-        };
-
-        renderer.sharedMaterial = material;
     }
 }
