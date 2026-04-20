@@ -10,10 +10,14 @@ public class RollingBallGame : MonoBehaviour
     [SerializeField] private float jumpImpulse = 6f;
     [SerializeField] private float maxSpeed = 10f;
     [SerializeField] private float groundCheckDistance = 0.7f;
+    [SerializeField] private float coyoteTime = 0.15f;
+    [SerializeField] private float jumpBufferTime = 0.15f;
 
     private InputAction moveAction;
     private InputAction jumpAction;
     private Transform ballTransform;
+    private float lastGroundedTime = float.NegativeInfinity;
+    private float jumpPressedTime = float.NegativeInfinity;
 
     private void Awake()
     {
@@ -34,11 +38,25 @@ public class RollingBallGame : MonoBehaviour
         jumpAction?.Disable();
     }
 
+    private void Update()
+    {
+        if (jumpAction != null && jumpAction.WasPressedThisFrame())
+        {
+            jumpPressedTime = Time.time;
+        }
+    }
+
     private void FixedUpdate()
     {
         if (ballRigidbody == null || moveAction == null)
         {
             return;
+        }
+
+        bool isGrounded = IsGrounded();
+        if (isGrounded)
+        {
+            lastGroundedTime = Time.time;
         }
 
         Vector2 input = moveAction.ReadValue<Vector2>();
@@ -71,8 +89,21 @@ public class RollingBallGame : MonoBehaviour
             }
         }
 
-        if (jumpAction != null && jumpAction.WasPressedThisFrame() && IsGrounded())
+        bool canUseBufferedJump = Time.time - jumpPressedTime <= jumpBufferTime;
+        bool canUseCoyoteTime = Time.time - lastGroundedTime <= coyoteTime;
+
+        if (canUseBufferedJump && canUseCoyoteTime)
         {
+            jumpPressedTime = float.NegativeInfinity;
+            lastGroundedTime = float.NegativeInfinity;
+
+            Vector3 velocity = ballRigidbody.linearVelocity;
+            if (velocity.y < 0f)
+            {
+                velocity.y = 0f;
+                ballRigidbody.linearVelocity = velocity;
+            }
+
             ballRigidbody.AddForce(Vector3.up * jumpImpulse, ForceMode.Impulse);
         }
     }
@@ -121,7 +152,15 @@ public class RollingBallGame : MonoBehaviour
             return false;
         }
 
-        return Physics.SphereCast(ballTransform.position, 0.45f, Vector3.down, out _, groundCheckDistance);
+        Vector3 castOrigin = ballTransform.position + Vector3.up * 0.05f;
+        return Physics.SphereCast(
+            castOrigin,
+            0.45f,
+            Vector3.down,
+            out _,
+            groundCheckDistance,
+            Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore);
     }
 
     private void SnapCameraToBall()
